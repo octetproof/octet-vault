@@ -1,0 +1,153 @@
+name: Octet Vaults monitor
+description: >-
+  Run `octet-vault monitor` against an Octet vault on a schedule. The job fails
+  when the run reports an ALERT or a failed check, and can post a signed summary
+  to a webhook.
+author: Octet
+
+# The CLI this action runs is a release of octetproof/octet-vault, verified with
+# cosign against that repository's sign-release.yml identity for exactly the
+# requested tag before it runs.
+
+inputs:
+  version:
+    description: The octet-vault release to run, for example 1.0.0.
+    required: true
+  token:
+    description: The octet_read_ credential (vaults:read), from a repository secret.
+    required: true
+  allow-list:
+    description: >-
+      Path to the allow-list in the repository (`<event_type> <subject>` per line).
+      Without it, every key event, policy change and delegation event is an ALERT.
+    default: ''
+  witnesses:
+    description: Witness verifier keys to require, one per line.
+    default: ''
+  min-cosignatures:
+    description: How many of the witnesses must have cosigned (default all).
+    default: ''
+  state-key:
+    description: >-
+      The actions/cache key prefix for the state file. Use one per vault when a
+      repository monitors several.
+    default: octet-vault-monitor
+  notify-webhook:
+    description: URL that receives a JSON summary on an ALERT, a failure or an error.
+    default: ''
+  notify-secret:
+    description: Shared secret for the Octet-Signature header, from a repository secret.
+    default: ''
+  notify-always:
+    description: Also notify after a clean run ("true" or "false").
+    default: 'false'
+
+outputs:
+  exit-code:
+    description: monitor's exit status, 0 clean, 1 a failed check, 2 ALERT lines, 4 could not run (credential, network, server error, or a failed notification).
+    value: ${{ steps.monitor.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Pick the build for this runner
+      id: target
+      shell: bash
+      run: |
+        set -euo pipefail
+        case "${RUNNER_OS}-${RUNNER_ARCH}" in
+          Linux-X64)  echo "target=x86_64-unknown-linux-gnu" >> "$GITHUB_OUTPUT" ;;
+          macOS-ARM64) echo "target=aarch64-apple-darwin" >> "$GITHUB_OUTPUT" ;;
+          macOS-X64)  echo "target=x86_64-apple-darwin" >> "$GITHUB_OUTPUT" ;;
+          *) echo "::error::no octet-vault build for ${RUNNER_OS}-${RUNNER_ARCH}"; exit 1 ;;
+        esac
+
+    - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      with:
+        cosign-release: 'v2.4.1'
+
+    - name: Download and verify octet-vault ${{ inputs.version }}
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        TARGET: ${{ steps.target.outputs.target }}
+        BASE: https://github.com/octetproof/octet-vault/releases/download
+      run: |
+        set -euo pipefail
+        if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::version must be a release number such as 1.0.0, not '${VERSION}'"; exit 1
+        fi
+        DIR="$RUNNER_TEMP/octet-vault"
+        mkdir -p "$DIR" && cd "$DIR"
+        NAME="octet-vault-${VERSION}-${TARGET}"
+        for f in "$NAME" SHA256SUMS SHA256SUMS.sigstore.json; do
+          curl -fsSL --retry 3 -o "$f" "$BASE/v${VERSION}/$f"
+        done
+        # SHA256SUMS must be signed by this repository's sign-release.yml workflow for
+        # exactly this tag. Any other identity, or another tag, fails here.
+        cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+          --certificate-identity "https://github.com/octetproof/octet-vault/.github/workflows/sign-release.yml@refs/tags/v${VERSION}" \
+          --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+          SHA256SUMS
+        grep " ${NAME}\$" SHA256SUMS | shasum -a 256 -c -
+        chmod +x "$NAME"
+        mv "$NAME" octet-vault
+        echo "$DIR" >> "$GITHUB_PATH"
+
+    - name: Restore the monitor state
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/octet-vault-state
+        key: ${{ inputs.state-key }}--${{ github.run_id }}
+        restore-keys: ${{ inputs.state-key }}--
+
+    - name: Run monitor
+      id: monitor
+      shell: bash
+      env:
+        OCTET_VAULT_TOKEN: ${{ inputs.token }}
+        OCTET_VAULT_NOTIFY_WEBHOOK: ${{ inputs.notify-webhook }}
+        OCTET_VAULT_NOTIFY_SECRET: ${{ inputs.notify-secret }}
+        ALLOW_LIST: ${{ inputs.allow-list }}
+        WITNESSES: ${{ inputs.witnesses }}
+        MIN_COSIGNATURES: ${{ inputs.min-cosignatures }}
+        NOTIFY_ALWAYS: ${{ inputs.notify-always }}
+      run: |
+        set -uo pipefail
+        STATE_DIR="$RUNNER_TEMP/octet-vault-state"
+        mkdir -p "$STATE_DIR"
+        ARGS=(monitor --state "$STATE_DIR/state.json")
+        [ -n "$ALLOW_LIST" ] && ARGS+=(--allow-list "$ALLOW_LIST")
+        while IFS= read -r w; do
+          [ -n "$w" ] && ARGS+=(--witness "$w")
+        done <<< "$WITNESSES"
+        [ -n "$MIN_COSIGNATURES" ] && ARGS+=(--min-cosignatures "$MIN_COSIGNATURES")
+        [ -z "$OCTET_VAULT_NOTIFY_WEBHOOK" ] && unset OCTET_VAULT_NOTIFY_WEBHOOK
+        [ -z "$OCTET_VAULT_NOTIFY_SECRET" ] && unset OCTET_VAULT_NOTIFY_SECRET
+        if [ "$NOTIFY_ALWAYS" = "true" ] && [ -n "${OCTET_VAULT_NOTIFY_WEBHOOK:-}" ]; then
+          ARGS+=(--notify-always)
+        fi
+        octet-vault "${ARGS[@]}"
+        CODE=$?
+        echo "exit-code=$CODE" >> "$GITHUB_OUTPUT"
+        exit 0
+
+    - name: Save the monitor state
+      if: always()
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/octet-vault-state
+        key: ${{ inputs.state-key }}--${{ github.run_id }}
+
+    - name: Fail on an ALERT or a failed check
+      shell: bash
+      env:
+        CODE: ${{ steps.monitor.outputs.exit-code }}
+      run: |
+        case "$CODE" in
+          0) echo "monitor: clean" ;;
+          1) echo "::error::octet-vault monitor reported a failed check (exit 1)"; exit 1 ;;
+          2) echo "::error::octet-vault monitor reported ALERT lines (exit 2)"; exit 2 ;;
+          4) echo "::error::octet-vault monitor could not run (exit 4)"; exit 1 ;;
+          *) echo "::error::octet-vault monitor failed (exit ${CODE:-unknown})"; exit 1 ;;
+        esac

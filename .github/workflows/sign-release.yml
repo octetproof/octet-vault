@@ -1,0 +1,97 @@
+name: Sign release
+
+# Signs each release with keyless cosign (GitHub OIDC, no stored keys), so the
+# signing certificate names this workflow and the release tag:
+#   https://github.com/octetproof/octet-vault/.github/workflows/sign-release.yml@refs/tags/v<version>
+#
+# - SHA256SUMS: checked against the release's files, then signed. The Sigstore
+#   bundle SHA256SUMS.sigstore.json is attached to the release.
+# - The monitor image named in octet-vault-image.txt (listed in SHA256SUMS): signed
+#   by digest in ghcr.io.
+#
+# It runs when a release is published, and can be run again for a release tag
+# (Actions > Sign release > Run workflow, "Use workflow from" the tag v<version>).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # attach the bundle to the release
+  id-token: write   # the OIDC token Fulcio certifies
+  packages: write   # push the image signature to ghcr.io
+
+concurrency:
+  group: sign-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    # A published release is signed only when the release App created it. A
+    # maintainer re-runs the signing by hand with workflow_dispatch on the tag.
+    if: github.event_name == 'workflow_dispatch' || github.event.release.author.login == 'octet-vault-release-publisher[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: The run must be for a release tag
+        id: tag
+        env:
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          TAG="${EVENT_TAG:-$GITHUB_REF_NAME}"
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ "$GITHUB_REF" != "refs/tags/$TAG" ]; then
+            echo "::error::not a release tag run (ref $GITHUB_REF, tag $TAG)"; exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "identity=https://github.com/${GITHUB_REPOSITORY}/.github/workflows/sign-release.yml@refs/tags/${TAG}" >> "$GITHUB_OUTPUT"
+
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: 'v2.4.1'
+
+      - name: Download the release and check it against SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir release && cd release
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'octet-vault-*' --pattern SHA256SUMS
+          sha256sum -c SHA256SUMS
+          # Every release file is listed, and nothing listed is missing.
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort > ../have.txt
+          awk '{print $2}' SHA256SUMS | sed 's/^\*//' | sort > ../listed.txt
+          diff ../listed.txt ../have.txt
+          grep -Eqx 'ghcr\.io/octetproof/octet-vault@sha256:[0-9a-f]{64}' octet-vault-image.txt
+
+      - name: Sign SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          IDENTITY: ${{ steps.tag.outputs.identity }}
+        run: |
+          set -euo pipefail
+          cd release
+          cosign sign-blob --yes --bundle SHA256SUMS.sigstore.json SHA256SUMS
+          cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+            --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            SHA256SUMS
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber SHA256SUMS.sigstore.json
+
+      - name: Sign the monitor image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IDENTITY: ${{ steps.tag.outputs.identity }}
+        run: |
+          set -euo pipefail
+          IMAGE="$(cat release/octet-vault-image.txt)"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          cosign sign --yes "$IMAGE"
+          cosign verify "$IMAGE" \
+            --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          echo "signed $IMAGE" >> "$GITHUB_STEP_SUMMARY"

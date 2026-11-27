@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "octet-vault --json output",
+  "description": "What octet-vault prints with --json. A command that prints a report (verify, verify-log, verify-renewal, retention-challenge, monitor, export) prints an octet-vault/report/1 object on stdout. A command that could not run (exit 4) or was misused (exit 64) prints an octet-vault/error/1 object on stderr. The keys format, result, exit_code and verdict come first.",
+  "oneOf": [
+    { "$ref": "#/$defs/report" },
+    { "$ref": "#/$defs/error" }
+  ],
+  "$defs": {
+    "report": {
+      "type": "object",
+      "required": [
+        "format",
+        "result",
+        "exit_code",
+        "verdict",
+        "reason",
+        "deciding_check",
+        "not_checked",
+        "title",
+        "checks"
+      ],
+      "properties": {
+        "format": { "const": "octet-vault/report/1" },
+        "result": {
+          "const": "completed",
+          "description": "The command ran to the end and judged its input."
+        },
+        "exit_code": {
+          "enum": [0, 1, 2, 3, 4],
+          "description": "The command's exit status: 0 VALID, 1 INVALID, 2 ALERT, 3 INCONCLUSIVE, and 4 when monitor could not send its notification (the verdict is then unchanged)."
+        },
+        "verdict": {
+          "enum": ["VALID", "INVALID", "ALERT", "INCONCLUSIVE"],
+          "description": "The overall result: INVALID when any check is FAIL, else ALERT when any check is ALERT, else INCONCLUSIVE when the result is not established, else VALID."
+        },
+        "reason": {
+          "type": "string",
+          "description": "One line that names the deciding check."
+        },
+        "deciding_check": {
+          "type": ["string", "null"],
+          "description": "The name of the check that decided the verdict: the first FAIL, else the first ALERT, else the check that left it INCONCLUSIVE. Null for VALID."
+        },
+        "not_checked": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The names of the NOT-CHECKED and ABSENT checks. They are not passes."
+        },
+        "title": { "type": "string" },
+        "checks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/check" },
+          "description": "Every check, in the order it ran. Names are unique: a repeated kind of check is named <name>#2, <name>#3."
+        },
+        "proof_verdict": {
+          "enum": ["VALID", "INVALID", "INCONCLUSIVE"],
+          "description": "verify: the payload's own verdict (octet-verify's for a proof). It can be VALID while a log check fails and the verdict is INVALID."
+        },
+        "verifier": {
+          "type": "string",
+          "description": "verify: the octet-verify release that judged the proof."
+        },
+        "directory": {
+          "type": "string",
+          "description": "export: the evidence directory."
+        },
+        "written": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "export: every file it wrote."
+        },
+        "notification": {
+          "type": "object",
+          "description": "monitor: whether the webhook notification was sent.",
+          "required": ["sent"],
+          "properties": {
+            "sent": { "type": "boolean" },
+            "error": { "type": "string" }
+          }
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": ["name", "status", "detail"],
+      "properties": {
+        "name": { "type": "string" },
+        "status": {
+          "enum": ["PASS", "FAIL", "NOT-CHECKED", "ABSENT", "WARN", "ALERT", "INFO"]
+        },
+        "detail": { "type": "string" }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["format", "result", "exit_code", "verdict", "error"],
+      "properties": {
+        "format": { "const": "octet-vault/error/1" },
+        "result": { "enum": ["could-not-run", "usage-error"] },
+        "exit_code": {
+          "enum": [4, 64],
+          "description": "4: a credential, the network, a key file, a wrong key or passphrase, a server error, or input that cannot be read. 64: a usage error."
+        },
+        "verdict": { "type": "null" },
+        "error": { "type": "string", "description": "The message." }
+      }
+    }
+  }
+}
