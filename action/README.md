@@ -24,9 +24,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4   # for the allow-list
-      - uses: octetproof/octet-vault/action@v1.0.0
+      - uses: octetproof/octet-vault/action@v1.0.1
         with:
-          version: 1.0.0
+          version: 1.0.1
           token: ${{ secrets.OCTET_VAULT_TOKEN }}
           allow-list: vault/allow.txt
           notify-webhook: ${{ secrets.VAULT_WEBHOOK_URL }}
@@ -40,7 +40,7 @@ scope.
 
 | Input | Default | Meaning |
 |---|---|---|
-| `version` | required | The `octet-vault` release, for example `1.0.0`. |
+| `version` | required | The `octet-vault` release, for example `1.0.1`. |
 | `token` | required | The `octet_read_` credential, from a repository secret. |
 | `allow-list` | none | Path to your allow-list. Without it, every key event, policy change and delegation event is an ALERT. |
 | `witnesses` | none | Witness verifier keys to require, one per line. |

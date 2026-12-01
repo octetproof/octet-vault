@@ -3,6 +3,55 @@
 Each release of `octet-vault` has a section here. The section is also the release's
 notes and the message of its commit in this repository.
 
+## [1.0.1]
+
+### Downloads
+
+- Binaries for macOS (Apple silicon and Intel) and Linux x86_64 (glibc), with
+  `SHA256SUMS` and its Sigstore bundle `SHA256SUMS.sigstore.json`. The bundle is
+  signed by this repository's `sign-release.yml` workflow at the tag `v1.0.1`.
+- The macOS binaries are signed with Octet's Apple Developer ID and notarized by
+  Apple.
+- The monitor image `ghcr.io/octetproof/octet-vault:1.0.1`, signed by digest. The
+  digest is in `octet-vault-image.txt`, which `SHA256SUMS` lists.
+- The monitor GitHub Action, `octetproof/octet-vault/action@v1.0.1`.
+- `LICENSE`, `NOTICE`, `THIRD_PARTY_LICENSES` and `octet-vault-man.tar.gz`, as in
+  1.0.0.
+
+### Fixed
+
+- `retention-challenge` now follows the exit status contract when the vault does not
+  answer a challenge. In 1.0.0 every error answer except
+  `409 retention_root_pending` was a FAIL line and exit status 1 (INVALID), so a rate
+  limit or a server fault read as evidence against the vault. Now:
+  - `500 blob_missing` is still a FAIL on `retention-answer` and exit status 1: the
+    vault says the object's blob is gone.
+  - `409 retention_root_pending` is not a FAIL: the `retention-root` line is
+    ABSENT, and the result INCONCLUSIVE (next item).
+  - Every other error answer says nothing about the object, so the command could
+    not run: exit status 4, and with `--json` an `octet-vault/error/1` object on
+    stderr. This covers `429 retention_challenge_rate_limited`, a refused
+    credential (`401`, `403`), an object deleted since it was read (`404`) and any
+    other server error. A rate limit names when to retry, for example
+    `the server is rate-limiting retention challenges for this vault: retry after
+    60 s`.
+- `retention-challenge` on an object whose retention root is not committed yet
+  (`409 retention_root_pending`) is now INCONCLUSIVE, exit status 3. In 1.0.0 it
+  was VALID, exit status 0, although nothing was challenged. The `retention-root`
+  line is ABSENT, and the text says to retry after the root is committed, or to
+  check a local copy with `--full --blob`. With `--json` the report's `verdict` is
+  `INCONCLUSIVE` and its `exit_code` 3.
+- `monitor --retention-sample` now fails an object's retention line only when the
+  vault answers `500 blob_missing`. In 1.0.0 every error answer other than a rate
+  limit, `403`, `404` and `409 retention_root_pending`, such as a `503` or a `400`,
+  failed the line and the run (exit status 1). Now it leaves that object
+  NOT-CHECKED, with a note naming the HTTP status and code. A rate limit
+  still ends the sampling for that run with NOT-CHECKED, never a FAIL, and an
+  object whose retention root is not committed yet is still ABSENT. Neither
+  raises an ALERT or changes the exit status.
+
+The pinned vault roots and keys are unchanged.
+
 ## [1.0.0]
 
 The first stable release of `octet-vault`, the command-line client for Octet Vaults.

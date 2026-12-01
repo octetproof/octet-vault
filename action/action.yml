@@ -11,7 +11,7 @@ author: Octet
 
 inputs:
   version:
-    description: The octet-vault release to run, for example 1.0.0.
+    description: The octet-vault release to run, for example 1.0.1.
     required: true
   token:
     description: The octet_read_ credential (vaults:read), from a repository secret.
@@ -75,7 +75,7 @@ runs:
       run: |
         set -euo pipefail
         if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-          echo "::error::version must be a release number such as 1.0.0, not '${VERSION}'"; exit 1
+          echo "::error::version must be a release number such as 1.0.1, not '${VERSION}'"; exit 1
         fi
         DIR="$RUNNER_TEMP/octet-vault"
         mkdir -p "$DIR" && cd "$DIR"
