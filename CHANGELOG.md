@@ -3,6 +3,43 @@
 Each release of `octet-vault` has a section here. The section is also the release's
 notes and the message of its commit in this repository.
 
+## [1.0.2]
+
+### Downloads
+
+- Binaries for macOS (Apple silicon and Intel) and Linux x86_64 (glibc), with
+  `SHA256SUMS` and its Sigstore bundle `SHA256SUMS.sigstore.json`. The bundle is
+  signed by this repository's `sign-release.yml` workflow at the tag `v1.0.2`.
+- The macOS binaries are signed with Octet's Apple Developer ID and notarized by
+  Apple.
+- The monitor image `ghcr.io/octetproof/octet-vault:1.0.2`, signed by digest. The
+  digest is in `octet-vault-image.txt`, which `SHA256SUMS` lists.
+- The monitor GitHub Action, `octetproof/octet-vault/action@v1.0.2`.
+- `LICENSE`, `NOTICE`, `THIRD_PARTY_LICENSES` and `octet-vault-man.tar.gz`, as in
+  1.0.0.
+
+### Security
+
+- `verify`, `verify-log` and `monitor` could accept a log checkpoint that was not
+  signed by a certified Octet key. When the list of the vault's signing keys named
+  the same key ID twice, for two different keys, the checkpoint's signature could be
+  checked with one key while the root certificate and the key pin were checked for
+  the other. A server, or whoever hands you an evidence directory, could use this to
+  make a forged checkpoint, and the log contents it states, pass. Object receipts
+  were not affected. 1.0.1 and every earlier release are affected.
+
+  Now:
+  - A signing-key list that names a key ID more than once is invalid. The
+    `signing-key-history` line is a FAIL that names the key ID, every check that
+    relies on a signing key fails, and the result is INVALID (exit status 1).
+  - The root certificate and the pin are checked for the exact key that verified
+    each signature.
+
+  Genuine evidence still verifies. To check evidence you verified with an earlier
+  release, run 1.0.2 on it again.
+
+The pinned vault roots and keys are unchanged.
+
 ## [1.0.1]
 
 ### Downloads

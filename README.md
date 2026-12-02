@@ -74,7 +74,7 @@ release's monitor image:
 
 Download the binary for your platform with `SHA256SUMS` and its signature, and check
 both before the first run, as [Verify a download](#verify-a-download) shows. The
-result is an `octet-vault` binary that prints `octet-vault 1.0.1`.
+result is an `octet-vault` binary that prints `octet-vault 1.0.2`.
 
 ## Quick start
 
@@ -367,7 +367,7 @@ names that workflow and the exact release tag. You need
 [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) 2.x.
 
 ```sh
-VERSION=1.0.1
+VERSION=1.0.2
 FILE=octet-vault-$VERSION-aarch64-apple-darwin
 IDENTITY="https://github.com/octetproof/octet-vault/.github/workflows/sign-release.yml@refs/tags/v$VERSION"
 BASE=https://github.com/octetproof/octet-vault/releases/download/v$VERSION
@@ -380,7 +380,7 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 grep " $FILE\$" SHA256SUMS | shasum -a 256 -c -  # must print "$FILE: OK"
 
 chmod +x "$FILE" && mv "$FILE" octet-vault
-./octet-vault -V                                 # octet-vault 1.0.1
+./octet-vault -V                                 # octet-vault 1.0.2
 ```
 
 `octet-vault --version` also prints the commit it was built from, the target, the
@@ -407,9 +407,9 @@ downloads the release you name from this repository, verifies it as above, and f
 the job on an ALERT line or a failed check. See [action/README.md](action/README.md).
 
 ```yaml
-- uses: octetproof/octet-vault/action@v1.0.1
+- uses: octetproof/octet-vault/action@v1.0.2
   with:
-    version: 1.0.1
+    version: 1.0.2
     token: ${{ secrets.OCTET_VAULT_TOKEN }}
 ```
 
