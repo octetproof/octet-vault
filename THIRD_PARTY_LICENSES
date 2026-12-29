@@ -7,7 +7,7 @@ reproduced at the end of this file.
 ===============================================================================
 Licences used
 ===============================================================================
-Apache License 2.0 (Apache-2.0): 206
+Apache License 2.0 (Apache-2.0): 210
 ISC License (ISC): 23
 Unicode License v3 (Unicode-3.0): 19
 MIT License (MIT): 13
@@ -3530,7 +3530,7 @@ Used by:
   smallvec 1.16.2 (https://github.com/servo/rust-smallvec)
   stable_deref_trait 1.2.1 (https://github.com/storyyeller/stable_deref_trait)
   syn 1.0.109 (https://github.com/dtolnay/syn)
-  tiny_http 0.12.0 (https://github.com/tiny-http/tiny-http)
+  tiny_http 0.12.2 (https://github.com/tiny-http/tiny-http)
   ureq 2.12.1 (https://github.com/algesten/ureq)
   url 2.5.9 (https://github.com/servo/rust-url)
 
@@ -4384,6 +4384,7 @@ Used by:
   block-buffer 0.10.4 (https://github.com/RustCrypto/utils)
   block-buffer 0.12.1 (https://github.com/RustCrypto/utils)
   block-buffer 0.9.0 (https://github.com/RustCrypto/utils)
+  chacha20 0.10.2 (https://github.com/RustCrypto/stream-ciphers)
   cipher 0.5.2 (https://github.com/RustCrypto/traits)
   cmpv2 0.2.0 (https://github.com/RustCrypto/formats/tree/master/cmpv2)
   const-oid 0.10.2 (https://github.com/RustCrypto/formats)
@@ -4404,12 +4405,14 @@ Used by:
   digest 0.11.3 (https://github.com/RustCrypto/traits)
   digest 0.9.0 (https://github.com/RustCrypto/traits)
   elliptic-curve 0.13.8 (https://github.com/RustCrypto/traits/tree/master/elliptic-curve)
-  elliptic-curve 0.14.1 (https://github.com/RustCrypto/traits)
+  elliptic-curve 0.14.3 (https://github.com/RustCrypto/traits)
+  fips205 0.5.0 (https://github.com/integritychain/fips205)
   ghash 0.6.0 (https://github.com/RustCrypto/universal-hashes)
   hmac 0.12.1 (https://github.com/RustCrypto/MACs)
   hmac 0.13.0 (https://github.com/RustCrypto/MACs)
   hybrid-array 0.4.15 (https://github.com/RustCrypto/hybrid-array)
   inout 0.2.2 (https://github.com/RustCrypto/utils)
+  keccak 0.1.6 (https://github.com/RustCrypto/sponges/tree/master/keccak)
   keccak 0.2.2 (https://github.com/RustCrypto/sponges)
   ml-kem 0.3.2 (https://github.com/RustCrypto/KEMs)
   module-lattice 0.2.3 (https://github.com/RustCrypto/KEMs)
@@ -4427,6 +4430,7 @@ Used by:
   sha2 0.10.9 (https://github.com/RustCrypto/hashes)
   sha2 0.11.0 (https://github.com/RustCrypto/hashes)
   sha2 0.9.9 (https://github.com/RustCrypto/hashes)
+  sha3 0.10.9 (https://github.com/RustCrypto/hashes)
   sha3 0.11.0 (https://github.com/RustCrypto/hashes)
   sha3 0.12.0 (https://github.com/RustCrypto/hashes)
   shake 0.1.0 (https://github.com/RustCrypto/XOFs)
@@ -6127,7 +6131,7 @@ Used by:
   serde 1.0.229 (https://github.com/serde-rs/serde)
   serde_core 1.0.229 (https://github.com/serde-rs/serde)
   serde_derive 1.0.229 (https://github.com/serde-rs/serde)
-  serde_json 1.0.151 (https://github.com/serde-rs/json)
+  serde_json 1.0.157 (https://github.com/serde-rs/json)
   syn 2.0.119 (https://github.com/dtolnay/syn)
   syn 3.0.6 (https://github.com/dtolnay/syn)
   thiserror-impl 1.0.69 (https://github.com/dtolnay/thiserror)

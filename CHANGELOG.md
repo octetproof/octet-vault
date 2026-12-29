@@ -3,6 +3,79 @@
 Each release of `octet-vault` has a section here. The section is also the release's
 notes and the message of its commit in this repository.
 
+## [1.1.0]
+
+### Downloads
+
+- Binaries for macOS (Apple silicon and Intel) and Linux x86_64 (glibc), with
+  `SHA256SUMS` and its Sigstore bundle `SHA256SUMS.sigstore.json`. The bundle is
+  signed by this repository's `sign-release.yml` workflow at the tag `v1.1.0`.
+- The macOS binaries are signed with Octet's Apple Developer ID and notarized by
+  Apple.
+- The monitor image `ghcr.io/octetproof/octet-vault:1.1.0`, signed by digest. The
+  digest is in `octet-vault-image.txt`, which `SHA256SUMS` lists.
+- The monitor GitHub Action, `octetproof/octet-vault/action@v1.1.0`.
+- `LICENSE`, `NOTICE`, `THIRD_PARTY_LICENSES` and `octet-vault-man.tar.gz`, as in
+  1.0.0.
+
+### Added
+
+- Post-quantum vault roots. Octet's vault roots can be joined by post-quantum roots
+  (SLH-DSA-SHAKE-128s), so that a signing key is certified by an Ed25519 root and a
+  post-quantum root together. 1.1.0 checks these certificates and the log events
+  that introduce the new roots. No post-quantum root is pinned in this release, so
+  nothing changes for a vault today; a later release pins them.
+  - `verify` and `verify-log` read version 2 root certificates. The
+    `root-certificates` line names both roots that certified a key, and says when
+    the log already required both signatures.
+  - Once the log requires both signatures, a key certified by a post-quantum root
+    passes only when the log introduced that root first, with a `root_added` event
+    logged before the certificate.
+  - A root replacement signed with both kinds of root must keep the replaced
+    root's algorithm.
+- `monitor` has a `root-events` line. It lists each root the log adds
+  (`root_added`, and whether this release pins that root), each root replacement
+  (`root_replaced`), and the point from which the log requires both kinds of root
+  signature (`root_hybrid_required`). The line is a FAIL when:
+  - a `root_added` event does not match a statement the vault serves, or that
+    statement does not verify (`pq_root_not_added`, `bad_root_added`);
+  - a `root_hybrid_required` event is for another log;
+  - a key is certified after `root_hybrid_required` by a pinned post-quantum root
+    whose `root_added` event comes after the certificate
+    (`pq_root_added_after_certificate`);
+  - a `root_replaced` event matches no replacement the vault serves (next section).
+
+  The line also says when a pinned post-quantum root has no `root_added` event yet,
+  and when it could only check against the pinned roots. A log with none of these
+  events has no `root-events` line.
+
+### Changed
+
+- A logged root replacement that the vault does not serve is now a FAIL,
+  `replacement_not_served`: on `root-certificates` in `verify` and `verify-log`, and
+  on `root-events` in `monitor`. Without the replacement, which root was replaced is
+  unknown, so the replaced root could stay trusted. This applies to every root
+  replacement, also those signed with Ed25519 alone: a vault that logs a
+  replacement and stops serving it now fails these checks.
+- `fetch`, `export` and `verify` read the escrow configuration of an escrowed object
+  from the object itself. An auditor with a delegation that may read the object now
+  gets the configuration too, so `escrow-config`, `escrow-config-owner` and
+  `escrow-config-logged` run for an auditor instead of showing NOT-CHECKED. When the
+  vault does not serve the configuration to the credential, the lines are
+  NOT-CHECKED, as before.
+
+### Security
+
+- The working memory of the Argon2id derivation that opens a passphrase-protected
+  key file is now wiped after use.
+- Updated dependencies for RUSTSEC-2026-0649, RUSTSEC-2026-0650 (`serde_json`),
+  RUSTSEC-2026-0662 (`p521`) and RUSTSEC-2026-0729 (`tiny_http`). The `p521`
+  advisory concerns ECDSA signing, which `octet-vault` does not use. `tiny_http` is
+  the server of `blind-index serve`, which puts no request data in a response
+  header.
+
+The pinned vault roots and keys are unchanged.
+
 ## [1.0.2]
 
 ### Downloads
